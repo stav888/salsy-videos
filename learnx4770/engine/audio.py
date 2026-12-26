@@ -8,7 +8,7 @@ D = Path(__file__).resolve().parent
 VID = sys.argv[1]
 OUT = D / "build" / VID; OUT.mkdir(parents=True, exist_ok=True)
 CONT = [v for v in json.load(open(D/"content.json",encoding="utf-8")) if v["id"]==VID][0]
-VOICE, RATE, SR = "en-US-AndrewNeural", "+9%", 48000
+RATE, SR = "+9%", 48000
 # "|" splits headline phrases, *word* is a red accent word
 LINES = [l["t"] for l in CONT["lines"]]
 GAP, LEAD, TAIL = 0.22, 0.15, 1.6
@@ -32,13 +32,19 @@ async def say1(i, text):
     raw = subprocess.run(["ffmpeg","-v","error","-i",str(OUT/f"l{i}.mp3"),"-f","f32le","-ac","1","-ar",str(SR),"-"],capture_output=True,check=True).stdout
     return np.frombuffer(raw, np.float32).copy(), words
 
-# Select a whole look and arrangement from the sequence number, never at random.
-# Historical renders keep their original treatment.
+# The resolved visual style determines the presenter, even on manual overrides.
 styles = ("mint", "midnight", "apricot")
 number = int(VID.split("-")[0])
-style = CONT.get("style", styles[(number - 16) % 3] if number >= 16 else "classic")
-if style not in (*styles, "classic"):
+style = CONT.get("style", styles[(number - 16) % len(styles)] if number >= 16 else "classic")
+presenter_voices = {
+    "mint": "en-US-EmmaNeural",
+    "midnight": "en-US-AndrewNeural",
+    "apricot": "en-US-AndrewNeural",
+    "classic": "en-US-AndrewNeural",
+}
+if style not in presenter_voices:
     raise ValueError("Unknown LearnX style: " + style)
+VOICE = presenter_voices[style]
 
 
 def classic(n):
@@ -128,6 +134,7 @@ def music(n, style):
 
 
 async def main():
+    print("presenter", style, "voice", VOICE)
     res = await asyncio.gather(*(say(i, l.replace("*","").replace("|"," ")) for i, l in enumerate(LINES)))
     pos, voice, lines, missed = LEAD, [np.zeros(int(LEAD*SR), np.float32)], [], 0
     for src, (pcm, wb) in zip(LINES, res):
@@ -157,8 +164,6 @@ async def main():
     hop = SR//100
     env = np.sqrt(np.array([np.mean(v[i:i+hop*3]**2) for i in range(0, n, hop)]))
     env = np.clip(env/np.percentile(env[env>.01], 88), 0, 1)
-    json.dump({"style": style, "dur": dur, "cards": [l["card"] for l in CONT["lines"]], "lines": lines, "env": [round(float(x),2) for x in env]}, open(OUT/"timing.json","w"))
-    (OUT/"timing.js").write_text("window.T="+(OUT/"timing.json").read_text())
     m = music(n, style)
     duck = np.convolve(np.repeat(env, hop)[:n] if len(env)*hop>=n else np.pad(np.repeat(env,hop),(0,n-len(env)*hop)), np.ones(4800)/4800, "same")
     mix = v + m*(1-.45*np.clip(duck,0,1))
@@ -168,6 +173,12 @@ async def main():
     for i, l in enumerate(lines): pop(max(0,l["s"]-.05))
     mix = np.clip(mix/np.abs(mix).max()*.93, -1, 1).astype(np.float32)
     subprocess.run(["ffmpeg","-y","-v","error","-f","f32le","-ar",str(SR),"-ac","1","-i","-","-af","loudnorm=I=-15:TP=-1.5:LRA=9","-ar","48000",str(OUT/"mix.wav")],input=mix.tobytes(),check=True)
+    # Only label the mix after FFmpeg has finished successfully.
+    timing = json.dumps({"style": style, "voice": VOICE, "dur": dur,
+                         "cards": [l["card"] for l in CONT["lines"]], "lines": lines,
+                         "env": [round(float(x), 2) for x in env]})
+    (OUT/"timing.json").write_text(timing)
+    (OUT/"timing.js").write_text("window.T="+timing)
     print("duration", round(dur,2), "unmatched words", missed)
     for l in lines: print(l["s"], l["e"], " / ".join(" ".join(f'{w["w"]}@{w["t"]}' for w in p) for p in l["p"]))
 if __name__ == "__main__":

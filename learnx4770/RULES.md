@@ -17,7 +17,9 @@ The standing rules behind the procedure in [`skill/SKILL.md`](skill/SKILL.md). S
 ## Rotation from video 16
 - **Sync all four engine files** before production, including `audio.py` alongside `content.json`, `anim.html` and `render.js`. Rebuild timing and audio before rendering. Do this even when a saved routine lists only three files.
 - Use consecutive numeric IDs. Start with a `ui` card, `cover: true`, 4–5 English words before the first pipe, and at most three short demo rows. Keep the example label. Optional `card.icon` values are `check`, `lens` or `graph` when relevant.
-- The number selects the look and original score together. A top-level `style` override can change the pairing for a topic. Check the previous post before choosing it. Keep the narrator consistent. The music dips under speech.
+- The number selects the presenter and score. A top-level `style` override changes the presenter, voice and music together. Check the previous post before choosing it. The music dips under speech.
+- Use a female voice whenever a woman presents. Mint uses Emma (`en-US-EmmaNeural`). Midnight, Apricot and Classic keep Andrew (`en-US-AndrewNeural`). Assign a voice explicitly when adding a presenter. If synthesis fails, retry with the same voice.
+- After changing the presenter, rerun `python audio.py <id>` to rebuild the mix, captions and mouth timing. Check `style` and `voice` in `build/<id>/timing.json` and listen to the opening of the final MP4 with the presenter on screen. Cover previews have no narration.
 
 | IDs | Style | Presenter and cover | Music |
 |---|---|---|---|

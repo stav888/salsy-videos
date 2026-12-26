@@ -7,6 +7,8 @@ const id=process.argv[2],fps=30;
 if(!/^\d+-[a-z0-9-]+$/i.test(id))throw Error('Supply a numbered video ID');
 const build=path.join(__dirname,'build',id);
 const T=JSON.parse(fs.readFileSync(path.join(build,'timing.json')));
+if(T.style==='mint' && T.voice!=='en-US-EmmaNeural')
+ throw Error('Mint needs Emma. Sync audio.py and regenerate audio and timings for '+id);
 if(!T.style||T.style==='classic'||!T.cards[0].cover||T.cards.some(c=>c.type!=='ui'))throw Error('Expected a themed UI video');
 const html=fs.readFileSync(path.join(__dirname,'anim.html'),'utf8');
 const context=vm.createContext({window:{},T});

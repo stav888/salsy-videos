@@ -1,5 +1,5 @@
 // node render.js sheet  -> sample frames in build/sheet ; node render.js full -> all frames in parallel, then mp4
-const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'),{execFileSync}=require('child_process'),{pathToFileURL}=require('url');
+const fs=require('fs'),path=require('path'),{execFileSync}=require('child_process'),{pathToFileURL}=require('url');
 const root=path.join(process.env.LOCALAPPDATA,'ms-playwright','chromium_headless_shell-1243','chrome-headless-shell-win64','chrome-headless-shell.exe');
 const mode=process.argv[2]||'sheet', ID=process.argv[4]||process.argv[3];
 if(!['sheet','full','preview'].includes(mode)||!/^\d+-[a-z0-9-]+$/i.test(ID))throw Error('Expected sheet, full or preview and a numbered video ID');
@@ -7,6 +7,9 @@ const preview=mode==='preview', motion=mode==='full'||preview;
 const B=path.join(__dirname,'build',ID,preview?'preview':'');
 const T=JSON.parse(fs.readFileSync(path.join(B,'timing.json'))),FPS=30;
 if(parseInt(ID,10)>=16&&!T.style)throw Error('Sync audio.py from the repo and rebuild timing and music for '+ID);
+if(!preview && T.style==='mint' && T.voice!=='en-US-EmmaNeural')
+ throw Error('Mint needs Emma. Sync audio.py and regenerate audio and timings for '+ID);
+const {chromium}=require('playwright-core');
 (async()=>{const t0=Date.now(),dir=path.join(B,mode);fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
  const jobs=motion?[...Array(Math.ceil(T.dur*FPS)).keys()].map(i=>[i,i/FPS]):Array.from({length:24},(_,i)=>[i,i===0?0:.6+i*(T.dur-1)/24]);
  const W=mode=='full'?6:3;let next=0,errs=[];
